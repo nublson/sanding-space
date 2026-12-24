@@ -77,6 +77,26 @@ describe("sounds", () => {
     expect(own).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the mute for this page view when storage is unavailable", async () => {
+    const { gated, isMuted, setMuted } = await load();
+    const own = vi.fn();
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    try {
+      setMuted(true);
+      expect(isMuted()).toBe(true);
+      gated(own)();
+      expect(own).not.toHaveBeenCalled();
+      setMuted(false);
+      expect(isMuted()).toBe(false);
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   it("applySavedMute silences only when saved as muted", async () => {
     const { applySavedMute } = await load();
     applySavedMute();

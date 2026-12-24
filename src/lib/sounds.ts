@@ -24,8 +24,12 @@ const cues: Record<SoundName, [cue: Cue, options?: PlayOptions]> = {
   hover: ["select", { emphasis: "subtle", volume: 0.35 }],
 };
 
+/** The mute when storage refused it: it still holds for this page view. */
+let unsavedMute: boolean | undefined;
+
 export function isMuted(): boolean {
   if (typeof window === "undefined") return false;
+  if (unsavedMute !== undefined) return unsavedMute;
   try {
     return window.localStorage.getItem(STORAGE_KEY) === "1";
   } catch {
@@ -37,8 +41,9 @@ export function setMuted(muted: boolean): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, muted ? "1" : "0");
+    unsavedMute = undefined;
   } catch {
-    // Storage unavailable: mute still applies for this page view.
+    unsavedMute = muted;
   }
   setEnabled(!muted);
 }
