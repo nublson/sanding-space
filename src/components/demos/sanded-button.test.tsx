@@ -4,10 +4,8 @@ import { useReducedMotion } from "motion/react";
 import { playSound } from "@/lib/sounds";
 import SandedButton from "./sanded-button";
 
-vi.mock("@/lib/sounds", () => ({
-  playSound: vi.fn(),
-  soundPlayer: () => vi.fn(),
-}));
+vi.mock("@/lib/sounds", () => ({ playSound: vi.fn() }));
+vi.mock("./sound-player", () => ({ soundPlayer: () => vi.fn() }));
 vi.mock("motion/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("motion/react")>()),
   useReducedMotion: vi.fn(() => false),

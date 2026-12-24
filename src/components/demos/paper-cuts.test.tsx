@@ -4,8 +4,8 @@ import PaperCuts from "./paper-cuts";
 
 /** Each `soundPlayer` the demo makes, in order: the thud first. */
 const players = vi.hoisted(() => [] as ReturnType<typeof vi.fn>[]);
-vi.mock("@/lib/sounds", () => ({
-  playSound: vi.fn(),
+vi.mock("@/lib/sounds", () => ({ playSound: vi.fn() }));
+vi.mock("./sound-player", () => ({
   soundPlayer: () => {
     const player = vi.fn();
     players.push(player);
