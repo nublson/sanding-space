@@ -1,4 +1,4 @@
-import { soundPlayer } from "@/lib/sounds";
+import { soundPlayer } from "./sound-player";
 
 /**
  * A soft rasp: bright grit over a duller scrape, both fading out quickly.

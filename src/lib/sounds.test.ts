@@ -1,106 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const plays = new Map<string, ReturnType<typeof vi.fn>>();
-const definitions: unknown[] = [];
-const setMasterVolume = vi.fn();
+const play = vi.fn();
+const setEnabled = vi.fn();
+const setTheme = vi.fn();
 
-vi.mock("@web-kits/audio", () => ({
-  defineSound: vi.fn((def: unknown) => {
-    const play = vi.fn();
-    definitions.push(def);
-    plays.set(JSON.stringify(def), play);
-    return play;
-  }),
-  setMasterVolume: (v: number) => setMasterVolume(v),
+vi.mock("cuelume", () => ({
+  play: (...args: unknown[]) => play(...args),
+  setEnabled: (enabled: boolean) => setEnabled(enabled),
+  setTheme: (theme: string) => setTheme(theme),
 }));
-
-const JITTER = { jitter: { detune: 30, volume: 0.08 } };
-
-function clickDef(transient: number, body: number) {
-  return {
-    layers: [
-      {
-        source: { type: "noise", color: "pink" },
-        filter: { type: "bandpass", frequency: transient, resonance: 1.6 },
-        envelope: { decay: 0.014 },
-        gain: 0.3,
-      },
-      {
-        source: { type: "triangle", frequency: body },
-        filter: { type: "lowpass", frequency: body * 3 },
-        envelope: { decay: 0.055 },
-        gain: 0.07,
-      },
-    ],
-  };
-}
-
-const tapDef = {
-  layers: [
-    {
-      source: { type: "noise", color: "pink" },
-      filter: { type: "bandpass", frequency: 2800, resonance: 1.4 },
-      envelope: { decay: 0.015 },
-      gain: 0.32,
-    },
-    {
-      source: { type: "sine", frequency: 180 },
-      envelope: { decay: 0.04 },
-      gain: 0.06,
-    },
-  ],
-};
-const pageDef = {
-  source: { type: "noise", color: "pink" },
-  filter: {
-    type: "lowpass",
-    frequency: 700,
-    resonance: 0.7,
-    envelope: { peak: 2200, decay: 0.14 },
-  },
-  envelope: { attack: 0.012, decay: 0.17 },
-  gain: 0.12,
-};
-const onDef = clickDef(2200, 420);
-const offDef = clickDef(1500, 300);
-const hoverDef = {
-  source: { type: "noise", color: "pink" },
-  filter: { type: "bandpass", frequency: 2400, resonance: 2 },
-  envelope: { decay: 0.01 },
-  gain: 0.36,
-};
 
 async function load() {
   vi.resetModules();
-  plays.clear();
-  definitions.length = 0;
   return import("./sounds");
 }
 
 describe("sounds", () => {
   beforeEach(() => {
     localStorage.clear();
-    setMasterVolume.mockClear();
+    play.mockClear();
+    setEnabled.mockClear();
+    setTheme.mockClear();
     vi.useFakeTimers();
   });
 
-  it("definitions match the spec", async () => {
+  it("plays each sound as its cue in the press theme", async () => {
     const { playSound } = await load();
+    expect(setTheme).toHaveBeenCalledWith("press");
     const names = ["tap", "page", "toggle-on", "toggle-off", "hover"] as const;
     for (const n of names) {
       playSound(n);
     }
-    expect(definitions).toEqual([tapDef, pageDef, onDef, offDef, hoverDef]);
-    for (const play of plays.values()) {
-      expect(play).toHaveBeenCalledWith(JITTER);
-    }
+    expect(play.mock.calls).toEqual([
+      ["tap", undefined],
+      ["open", undefined],
+      ["toggle", { direction: "forward" }],
+      ["toggle", { direction: "back" }],
+      ["select", { emphasis: "subtle", volume: 0.35 }],
+    ]);
   });
 
   it("throttles repeats", async () => {
     const { playSound } = await load();
     playSound("tap");
     playSound("tap");
-    const play = plays.get(JSON.stringify(tapDef));
     expect(play).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(61);
     playSound("tap");
@@ -111,22 +54,35 @@ describe("sounds", () => {
     const { playSound, setMuted, isMuted } = await load();
     expect(isMuted()).toBe(false);
     setMuted(true);
-    expect(setMasterVolume).toHaveBeenCalledWith(0);
+    expect(setEnabled).toHaveBeenCalledWith(false);
     expect(localStorage.getItem("sanding:muted")).toBe("1");
     expect(isMuted()).toBe(true);
     playSound("tap");
-    expect(plays.size).toBe(0);
+    expect(play).not.toHaveBeenCalled();
     setMuted(false);
-    expect(setMasterVolume).toHaveBeenLastCalledWith(1);
+    expect(setEnabled).toHaveBeenLastCalledWith(true);
     expect(isMuted()).toBe(false);
+  });
+
+  it("gates a demo's own sound with the site mute", async () => {
+    const { gated, setMuted } = await load();
+    const own = vi.fn();
+    const playOwn = gated(own);
+    setMuted(true);
+    playOwn();
+    expect(own).not.toHaveBeenCalled();
+    setMuted(false);
+    playOwn();
+    playOwn();
+    expect(own).toHaveBeenCalledTimes(1);
   });
 
   it("applySavedMute silences only when saved as muted", async () => {
     const { applySavedMute } = await load();
     applySavedMute();
-    expect(setMasterVolume).not.toHaveBeenCalled();
+    expect(setEnabled).not.toHaveBeenCalled();
     localStorage.setItem("sanding:muted", "1");
     applySavedMute();
-    expect(setMasterVolume).toHaveBeenCalledWith(0);
+    expect(setEnabled).toHaveBeenCalledWith(false);
   });
 });

@@ -1,77 +1,27 @@
 import {
-  defineSound,
+  type SoundName as Cue,
   type PlayOptions,
-  type SoundDefinition,
-  setMasterVolume,
-} from "@web-kits/audio";
+  play,
+  setEnabled,
+  setTheme,
+} from "cuelume";
 
 export type SoundName = "tap" | "page" | "toggle-on" | "toggle-off" | "hover";
 
 const STORAGE_KEY = "sanding:muted";
 const THROTTLE_MS = 60;
-const PLAY_OPTIONS: PlayOptions = { jitter: { detune: 30, volume: 0.08 } };
 
-// A switch click: a short noise transient over a dull, pitched body. The body
-// gives the click weight; a brighter transient and higher body read as "on"
-// without turning the pair into a melody.
-function click(transient: number, body: number): SoundDefinition {
-  return {
-    layers: [
-      {
-        source: { type: "noise", color: "pink" },
-        filter: { type: "bandpass", frequency: transient, resonance: 1.6 },
-        envelope: { decay: 0.014 },
-        gain: 0.3,
-      },
-      {
-        source: { type: "triangle", frequency: body },
-        filter: { type: "lowpass", frequency: body * 3 },
-        envelope: { decay: 0.055 },
-        gain: 0.07,
-      },
-    ],
-  };
-}
+// Every interface sound is one material: a premium trackpad press.
+setTheme("press");
 
-const definitions: Record<SoundName, SoundDefinition> = {
-  // A fingertip on a hard surface: a dry tick with a little low weight.
-  tap: {
-    layers: [
-      {
-        source: { type: "noise", color: "pink" },
-        filter: { type: "bandpass", frequency: 2800, resonance: 1.4 },
-        envelope: { decay: 0.015 },
-        gain: 0.32,
-      },
-      {
-        source: { type: "sine", frequency: 180 },
-        envelope: { decay: 0.04 },
-        gain: 0.06,
-      },
-    ],
-  },
-  // A sheet settling onto a desk: soft noise that darkens as it fades.
-  page: {
-    source: { type: "noise", color: "pink" },
-    filter: {
-      type: "lowpass",
-      frequency: 700,
-      resonance: 0.7,
-      envelope: { peak: 2200, decay: 0.14 },
-    },
-    envelope: { attack: 0.012, decay: 0.17 },
-    gain: 0.12,
-  },
-  "toggle-on": click(2200, 420),
-  "toggle-off": click(1500, 300),
-  // A fingertip brushing a row: the tap's tick with no body, much quieter
-  // and shorter. Only sidebar items on fine pointers play it (SoundRoot).
-  hover: {
-    source: { type: "noise", color: "pink" },
-    filter: { type: "bandpass", frequency: 2400, resonance: 2 },
-    envelope: { decay: 0.01 },
-    gain: 0.36,
-  },
+const cues: Record<SoundName, [cue: Cue, options?: PlayOptions]> = {
+  tap: ["tap"],
+  page: ["open"],
+  "toggle-on": ["toggle", { direction: "forward" }],
+  "toggle-off": ["toggle", { direction: "back" }],
+  // Far quieter than a press: rows are entered in bursts. Only sidebar items
+  // on fine pointers play it (SoundRoot).
+  hover: ["select", { emphasis: "subtle", volume: 0.35 }],
 };
 
 export function isMuted(): boolean {
@@ -90,36 +40,32 @@ export function setMuted(muted: boolean): void {
   } catch {
     // Storage unavailable: mute still applies for this page view.
   }
-  setMasterVolume(muted ? 0 : 1);
+  setEnabled(!muted);
 }
 
 export function applySavedMute(): void {
-  if (isMuted()) setMasterVolume(0);
+  if (isMuted()) setEnabled(false);
 }
 
 /**
- * A sound's player: defined on first play, so importing this module on the
- * server never touches the Web Audio API. It stays silent while the site is
- * muted, and the same sound can't restart within the throttle. Demos make
- * their own sounds with it.
+ * Wraps a sound so it stays silent while the site is muted and can't restart
+ * within the throttle.
  */
-export function soundPlayer(definition: SoundDefinition): () => void {
-  let play: ReturnType<typeof defineSound> | undefined;
+export function gated(sound: () => void): () => void {
   let last: number | undefined;
   return () => {
     if (typeof window === "undefined" || isMuted()) return;
     const now = Date.now();
     if (last !== undefined && now - last < THROTTLE_MS) return;
     last = now;
-    play ??= defineSound(definition);
-    play(PLAY_OPTIONS);
+    sound();
   };
 }
 
 const players = Object.fromEntries(
-  Object.entries(definitions).map(([name, definition]) => [
+  Object.entries(cues).map(([name, [cue, options]]) => [
     name,
-    soundPlayer(definition),
+    gated(() => play(cue, options)),
   ]),
 ) as Record<SoundName, () => void>;
 

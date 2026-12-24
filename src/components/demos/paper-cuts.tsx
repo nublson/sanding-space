@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { readChoice } from "@/lib/params";
-import { playSound, soundPlayer } from "@/lib/sounds";
+import { playSound } from "@/lib/sounds";
 import { cn } from "@/lib/utils";
 import { DemoLayout } from "./controls/demo-layout";
 import { showsControls } from "./controls/presets";
 import { SegmentedSwitch } from "./controls/segmented-switch";
+import { soundPlayer } from "./sound-player";
 
 type Run = "rough" | "sanded";
 

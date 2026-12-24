@@ -24,7 +24,7 @@ Read the whole document before writing code. Decisions marked **(decided)** are 
 
 - Next.js (App Router), TypeScript, React Server Components
 - Tailwind CSS v4 + shadcn/ui tokens, components on **Base UI** primitives (decided, see §11.1)
-- `@web-kits/audio` for interface sound (decided, see §11.4)
+- `cuelume` (`press` theme) for interface sound (decided, see §11.4); `@web-kits/audio` only for effects a demo makes itself
 - `notionic` + `@notionhq/client`
 - Motion (`motion/react`) for demo animation (suggested)
 - Deploy on Vercel
@@ -478,19 +478,17 @@ Radius `--radius: 0.625rem` with the portfolio's `--radius-*` scale. Easing `--e
 
 ### 11.4 Sound
 
-Library: `@web-kits/audio` (Web Audio synthesis, no audio files). All sounds are defined in **`src/lib/sounds.ts`**; elements opt in with `data-sound="<name>"`, and one client component at the root listens for activations and plays them. Server components need no client code to make a sound.
+Library: [`cuelume`](https://cuelume-site.pages.dev/) (Web Audio synthesis, no audio files), in its **`press`** theme: a premium trackpad, clicky and deep, that lets go with a lighter click (decided 2026-12-24, replacing our own `@web-kits/audio` definitions). The sounds are mapped to its cues only in **`src/lib/sounds.ts`**; elements opt in with `data-sound="<name>"`, and one client component at the root listens for activations and plays them. Server components need no client code to make a sound. We don't use Cuelume's own `bind()` or `data-cuelume-*` attributes.
 
-| Name | Definition | Used for |
+| Name | Cue | Used for |
 |---|---|---|
-| `tap` | a dry tick: pink noise through a bandpass at 2800 Hz (Q 1.4), decay 0.015 s, gain 0.32, over a sine at 180 Hz, decay 0.04 s, gain 0.06 | non-navigating presses: in-text links, About, mobile sidebar toggle |
-| `page` | a sheet settling: pink noise through a lowpass that opens at 2200 Hz and closes to 700 Hz over 0.14 s (Q 0.7); envelope attack 0.012, decay 0.17; gain 0.12 | any press that navigates: cards, thumbnails, sidebar essays and sections |
-| `toggle-on` | a switch click: pink noise through a bandpass at 2200 Hz (Q 1.6), decay 0.014 s, gain 0.3, over a triangle body at 420 Hz (lowpass at 3× the body), decay 0.055 s, gain 0.07 | unmute, open mobile sidebar |
-| `toggle-off` | the same click, duller: transient at 1500 Hz, body at 300 Hz | mute (plays just before silence), close mobile sidebar |
-| `hover` | the tap's tick alone, quieter and shorter: pink noise through a bandpass at 2400 Hz (Q 2), decay 0.01 s, gain 0.36 | entering a sidebar item (Introduction, sections, essays, Resources, About) with a mouse on a fine pointer; once per item, never on Soon items |
+| `tap` | `tap`: a click over a deep C that rings for about a second; quick repeats walk up C, E, A | non-navigating presses: in-text links, copy and share, external links |
+| `page` | `open`: a lid lifting, a light click and a knock over a soft A that rings for under a second; quick repeats walk up a chord (chosen by ear over Cuelume's `navigate`) | any press that navigates: cards, thumbnails, sidebar essays and sections |
+| `toggle-on` | `toggle`, forward: a switch thrown, over a short, deep E | unmute, open mobile sidebar |
+| `toggle-off` | `toggle`, back: the same switch, its knock reversed | mute (plays just before silence), close mobile sidebar |
+| `hover` | `select`, subtle emphasis at 0.35 volume: only a light detent, with no release | entering a sidebar item (Introduction, sections, essays, Resources, About) with a mouse on a fine pointer; once per item, never on Soon items |
 
-No sound is a melody or a pitch sweep: each is a short mechanical gesture, and on/off differ by weight and brightness, not by notes. Peaks sit near 0.08 for the clicks, 0.04 for `page` and 0.03 for `hover`.
-
-Every play uses `jitter: { detune: 30, volume: 0.08 }`.
+Cuelume advises against hover sounds because they fire in bursts; ours stays, limited to the sidebar and kept far below a press.
 
 Rules:
 - **On by default.** Sound answers user gestures only, so browser autoplay rules are never hit (the audio context resumes on the first gesture).
@@ -498,9 +496,9 @@ Rules:
 - **Hover** is silent everywhere except the sidebar, where items opt in with `data-sound-hover="hover"`. It plays once on entering an item (moving between its children never repeats it), only for `pointerType === "mouse"` on `(hover: hover) and (pointer: fine)`, so touch and pen stay silent.
 - **Silent**: focus, scroll, page load, Soon items, hover outside the sidebar.
 - Throttle: the same sound can't restart within 60 ms.
-- **Mute** button in the sidebar footer: sets master volume to 0 via `setMasterVolume`, persisted in `localStorage`, `aria-pressed`, accessible name "Mute sound" (constant; `aria-pressed` carries the state).
+- **Mute** button in the sidebar footer: turns Cuelume off via `setEnabled(false)`, which also fades whatever is ringing, persisted in `localStorage`, `aria-pressed`, accessible name "Mute sound" (constant; `aria-pressed` carries the state).
 - Reduced motion does not mute. Sound never carries information that is not also visible.
-- Demos may define their own sounds and must respect the site mute.
+- Demos use the same sounds. An effect no cue covers (the sanding rasp, a cut) is defined with `@web-kits/audio` through `src/components/demos/sound-player.ts`, which respects the site mute and the throttle. Site chrome never imports it.
 
 ### 11.5 Motion
 

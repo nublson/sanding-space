@@ -2,10 +2,8 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import FindTheBack from "./find-the-back";
 
-vi.mock("@/lib/sounds", () => ({
-  playSound: vi.fn(),
-  soundPlayer: () => vi.fn(),
-}));
+vi.mock("@/lib/sounds", () => ({ playSound: vi.fn() }));
+vi.mock("./sound-player", () => ({ soundPlayer: () => vi.fn() }));
 
 function setup(params: Record<string, string> = {}) {
   vi.useFakeTimers({ shouldAdvanceTime: true });
